@@ -38,12 +38,13 @@
 
   | Token      | Light mode | Dark mode | Used for                        |
   |------------|------------|-----------|---------------------------------|
-  | `--brand`  | `#d9480f`  | `#ff7a1a` | AgentClinic name in the header  |
+  | `--brand`  | `#c2410c`  | `#ff7a1a` | AgentClinic name in the header  |
   | `--accent` | `#c2410c`  | `#ff8a3d` | headings, links, buttons        |
   | `--text`   | `#111111`  | `#f5f5f5` | body text                       |
   | `--bg`     | `#fff8f1`  | `#0d0d0d` | page background                 |
 
-  Text and accent colors keep WCAG AA contrast (4.5:1 for body text) against the background.
+  Text and accent colors keep WCAG AA contrast (at least 4.5:1) against the
+  background, and form field borders at least 3:1.
 - Target current evergreen browsers (Chrome, Edge, Firefox, Safari).
 
 ### Responsive design

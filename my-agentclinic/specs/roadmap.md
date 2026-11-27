@@ -1,7 +1,7 @@
 # AgentClinic — Roadmap
 
-Implementation order in very small phases. Each phase should be a single,
-demoable slice that can be finished in one short session.
+Implementation order in small phases. Each phase should be a single, demoable
+slice; most fit in one short session (Phase 2 is larger, as it combines four).
 
 Every phase ships responsive pages (see "Responsive design" in
 `specs/tech-stack.md`) and is validated with Vitest tests.
@@ -26,6 +26,8 @@ Combines the former Phases 2–5 (agents list, agent detail, ailments, reporting
 - [x] `/agents` page listing agents.
 - [x] `/agents/:id` page showing one agent and its ailments.
 - [x] Form on the agent page for an agent to report a new ailment for itself.
+- [x] Added along the way: Agents link in the header, branded 404 page, and the
+  orange-and-black brand colors.
 
 ## Phase 3 — Therapies catalog
 

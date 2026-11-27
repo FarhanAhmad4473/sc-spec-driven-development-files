@@ -1,15 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { app } from '../src/app.js'
-import { getDb, listAgents, openDb } from '../src/db/index.js'
+import { getDb, listAgents, openDb, setDb } from '../src/db/index.js'
 import { SEED_AGENTS } from '../src/db/seed.js'
-import { seed } from '../src/db/seed.js'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+// Every test starts from a fresh in-memory database with only the seed data.
+beforeEach(() => setDb(openDb(':memory:')))
 
 const html = async (path: string) => (await app.request(path)).text()
 
-const post = (path: string, fields: Record<string, string>) =>
+/** Submit the report form the way a browser on this site would (same Origin). */
+const post = (path: string, fields: Record<string, string>, origin = 'http://localhost') =>
   app.request(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin },
     body: new URLSearchParams(fields).toString(),
   })
 
@@ -19,20 +25,38 @@ const agentByName = (name: string) => {
   return agent
 }
 
+const ailmentCount = (agentId: number) =>
+  (getDb().prepare('SELECT COUNT(*) AS n FROM ailments WHERE agent_id = ?').get(agentId) as { n: number }).n
+
+/** The HTML of the <li> cards in the ailment list on an agent page. */
+const ailmentCards = (body: string) => {
+  const list = body.slice(body.indexOf('id="ailments-heading"'), body.indexOf('id="report-heading"'))
+  return list.match(/<li class="card ailment">[\s\S]*?<\/li>/g) ?? []
+}
+
+const openCountText = (n: number) => `${n} open ${n === 1 ? 'ailment' : 'ailments'}`
+
 describe('data layer', () => {
   it('starts with the seeded agents and ailments', () => {
-    const db = openDb(':memory:')
+    const db = getDb()
     const agents = db.prepare('SELECT COUNT(*) AS n FROM agents').get() as { n: number }
     const ailments = db.prepare('SELECT COUNT(*) AS n FROM ailments').get() as { n: number }
     expect(agents.n).toBe(SEED_AGENTS.length)
     expect(ailments.n).toBe(SEED_AGENTS.reduce((n, a) => n + a.ailments.length, 0))
   })
 
-  it('does not seed twice', () => {
-    const db = openDb(':memory:')
-    seed(db)
-    const agents = db.prepare('SELECT COUNT(*) AS n FROM agents').get() as { n: number }
-    expect(agents.n).toBe(SEED_AGENTS.length)
+  it('does not seed again when it reopens a database that already has agents', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agentclinic-'))
+    try {
+      const file = join(dir, 'test.db')
+      openDb(file).close()
+      const db = openDb(file)
+      const agents = db.prepare('SELECT COUNT(*) AS n FROM agents').get() as { n: number }
+      db.close()
+      expect(agents.n).toBe(SEED_AGENTS.length)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
@@ -43,41 +67,46 @@ describe('GET /agents', () => {
     expect(res.headers.get('content-type')).toMatch(/^text\/html/)
   })
 
-  it('lists every seeded agent with a link and open-ailment count', async () => {
+  it("lists every seeded agent with a link and its open-ailment count", async () => {
     const body = await html('/agents')
     for (const seedAgent of SEED_AGENTS) {
       const agent = agentByName(seedAgent.name)
-      expect(body).toContain(`href="/agents/${agent.id}"`)
-      expect(body).toContain(seedAgent.name)
+      const open = seedAgent.ailments.filter((a) => a.status === 'open').length
+      const card = body.match(new RegExp(`<a class="card-link" href="/agents/${agent.id}">[\\s\\S]*?</a>`))?.[0] ?? ''
+      expect(card).toContain(seedAgent.name)
+      expect(card).toContain(`${openCountText(open)}<`)
     }
-    const pete = agentByName('Pixel Pete')
-    expect(pete.openAilments).toBe(1)
-    expect(body).toContain('1 open ailment<')
   })
 
-  it('renders inside the layout, with an Agents link in the header', async () => {
+  it('renders inside the layout, with Agents marked as the current nav link', async () => {
     const body = await html('/agents')
     expect(body).toContain('<meta name="viewport" content="width=device-width, initial-scale=1"/>')
     expect(body).toContain('href="/static/styles.css"')
-    expect(body).toMatch(/<header[^>]*>[\s\S]*<a href="\/agents">Agents<\/a>[\s\S]*<\/header>/)
+    expect(body).toMatch(/<header[^>]*>[\s\S]*<a href="\/agents" aria-current="page">Agents<\/a>[\s\S]*<\/header>/)
   })
 })
 
 describe('GET /agents/:id', () => {
-  it("shows the agent and only its own ailments, newest first", async () => {
+  it('shows the agent and only its own ailments, newest first', async () => {
     const linty = agentByName('Linty McLintface')
     const body = await html(`/agents/${linty.id}`)
-    expect(body).toContain(`<h1>Linty McLintface</h1>`)
+    expect(body).toContain('<h1>Linty McLintface</h1>')
     expect(body).toContain('CodeHelper 7B')
     expect(body).toContain('Pull request reviewer')
-    expect(body).toContain('severity-moderate')
-    expect(body).toContain('status-open')
 
-    const newer = body.indexOf('Contradictory instructions')
-    const older = body.indexOf('Tabs vs. spaces trauma')
-    expect(newer).toBeGreaterThan(-1)
-    expect(newer).toBeLessThan(older)
+    const cards = ailmentCards(body)
+    expect(cards).toHaveLength(2)
+    expect(cards[0]).toContain('Contradictory instructions')
+    expect(cards[0]).toContain('severity-moderate')
+    expect(cards[0]).toContain('status-open')
+    expect(cards[1]).toContain('Tabs vs. spaces trauma')
     expect(body).not.toContain('Endless context window')
+  })
+
+  it('renders inside the layout', async () => {
+    const body = await html(`/agents/${agentByName('Claudette').id}`)
+    expect(body).toContain('<meta name="viewport" content="width=device-width, initial-scale=1"/>')
+    expect(body).toContain('href="/static/styles.css"')
   })
 
   it('shows a friendly message for an agent with no ailments', async () => {
@@ -85,10 +114,14 @@ describe('GET /agents/:id', () => {
     expect(await html(`/agents/${ada.id}`)).toContain('No ailments reported')
   })
 
-  it('returns 404 for an unknown or non-numeric id', async () => {
-    expect((await app.request('/agents/9999')).status).toBe(404)
-    expect((await app.request('/agents/abc')).status).toBe(404)
-    expect((await app.request('/agents/1.5')).status).toBe(404)
+  it('returns a branded 404 for an unknown or non-numeric id', async () => {
+    for (const path of ['/agents/9999', '/agents/abc', '/agents/1.5']) {
+      const res = await app.request(path)
+      expect(res.status).toBe(404)
+      const body = await res.text()
+      expect(body).toContain('<h1>Not found</h1>')
+      expect(body).toContain('href="/static/styles.css"')
+    }
   })
 
   it('has a report form posting title, description and severity', async () => {
@@ -103,40 +136,53 @@ describe('GET /agents/:id', () => {
 })
 
 describe('POST /agents/:id/ailments', () => {
-  it('saves a valid ailment as open and redirects to the agent page', async () => {
-    const before = agentByName('Pixel Pete')
-    const res = await post(`/agents/${before.id}/ailments`, {
+  it('saves a valid ailment as open, redirects, and shows it first with a confirmation', async () => {
+    const pete = agentByName('Pixel Pete')
+    const res = await post(`/agents/${pete.id}/ailments`, {
       title: 'Asked for "one more tiny tweak"',
       description: 'It was not tiny.',
       severity: 'severe',
     })
     expect(res.status).toBe(303)
-    expect(res.headers.get('location')).toBe(`/agents/${before.id}`)
+    const location = res.headers.get('location') ?? ''
+    expect(location.startsWith(`/agents/${pete.id}`)).toBe(true)
 
-    const body = await html(`/agents/${before.id}`)
-    const list = body.slice(body.indexOf('ailments-heading'), body.indexOf('report-heading'))
-    const firstTitle = list.match(/<span class="card-title">([^<]*)<\/span>/)?.[1]
-    expect(firstTitle).toBe('Asked for &quot;one more tiny tweak&quot;')
-    expect(list.indexOf('status-open')).toBeGreaterThan(-1)
+    const body = await html(location)
+    expect(body).toContain('role="status"')
+    const first = ailmentCards(body)[0]
+    expect(first).toContain('Asked for &quot;one more tiny tweak&quot;')
+    expect(first).toContain('status-open')
+    expect(first).toContain('severity-severe')
 
-    expect(agentByName('Pixel Pete').openAilments).toBe(before.openAilments + 1)
+    // The /agents page count goes up by one (Pete starts with 1 open ailment).
+    const list = await html('/agents')
+    const card = list.match(new RegExp(`<a class="card-link" href="/agents/${pete.id}">[\\s\\S]*?</a>`))?.[0] ?? ''
+    expect(card).toContain(`${openCountText(2)}<`)
   })
 
   it.each([
-    ['an empty title', { title: '   ', description: '', severity: 'mild' }],
-    ['a title over 100 characters', { title: 'x'.repeat(101), description: '', severity: 'mild' }],
-    ['a description over 1000 characters', { title: 'Long', description: 'y'.repeat(1001), severity: 'mild' }],
-    ['an unknown severity', { title: 'Odd', description: '', severity: 'apocalyptic' }],
-  ])('rejects %s with 400 and saves nothing', async (_label, fields) => {
+    ['an empty title', 'title', { title: '   ', description: '', severity: 'mild' }],
+    ['a title over 100 characters', 'title', { title: 'x'.repeat(101), description: '', severity: 'mild' }],
+    ['a description over 1000 characters', 'description', { title: 'Long', description: 'y'.repeat(1001), severity: 'mild' }],
+    ['an unknown severity', 'severity', { title: 'Odd', description: '', severity: 'apocalyptic' }],
+  ])('rejects %s with 400, flags the field, and saves nothing', async (_label, field, fields) => {
     const agent = agentByName('Claudette')
-    const count = () =>
-      (getDb().prepare('SELECT COUNT(*) AS n FROM ailments WHERE agent_id = ?').get(agent.id) as { n: number }).n
-    const before = count()
+    const before = ailmentCount(agent.id)
 
     const res = await post(`/agents/${agent.id}/ailments`, fields)
     expect(res.status).toBe(400)
-    expect(await res.text()).toContain('class="form-error"')
-    expect(count()).toBe(before)
+    const body = await res.text()
+    expect(body).toContain('id="form-error"')
+    expect(body).toMatch(/<title>Error: /)
+    expect(body).toMatch(new RegExp(`name="${field}"[^>]*aria-invalid="true" aria-describedby="form-error"`))
+    expect(ailmentCount(agent.id)).toBe(before)
+  })
+
+  it('counts browser line breaks (\\r\\n) as one character', async () => {
+    const agent = agentByName('Claudette')
+    const description = Array.from({ length: 100 }, () => 'x'.repeat(9)).join('\r\n') // 999 chars once normalized
+    const res = await post(`/agents/${agent.id}/ailments`, { title: 'Many lines', description, severity: 'mild' })
+    expect(res.status).toBe(303)
   })
 
   it('keeps the submitted values in the form after an error', async () => {
@@ -152,6 +198,20 @@ describe('POST /agents/:id/ailments', () => {
     expect(res.status).toBe(404)
   })
 
+  it('rejects a form posted from another site (CSRF)', async () => {
+    const agent = agentByName('Claudette')
+    const before = ailmentCount(agent.id)
+    const res = await post(`/agents/${agent.id}/ailments`, { title: 'Sneaky', description: '', severity: 'mild' }, 'https://evil.example')
+    expect(res.status).toBe(403)
+    expect(ailmentCount(agent.id)).toBe(before)
+  })
+
+  it('rejects an oversized request body', async () => {
+    const agent = agentByName('Claudette')
+    const res = await post(`/agents/${agent.id}/ailments`, { title: 'Big', description: 'z'.repeat(20_000), severity: 'mild' })
+    expect(res.status).toBe(413)
+  })
+
   it('escapes submitted HTML', async () => {
     const agent = agentByName('Ada Overtime')
     await post(`/agents/${agent.id}/ailments`, { title: '<script>alert(1)</script>', description: '', severity: 'mild' })
@@ -161,10 +221,16 @@ describe('POST /agents/:id/ailments', () => {
   })
 })
 
-describe('responsive form styles', () => {
-  it('gives form controls a 44px minimum tap height', async () => {
+describe('responsive styles', () => {
+  it('gives form inputs, selects and buttons a 44px minimum tap height', async () => {
     const css = await html('/static/styles.css')
     expect(css).toContain('--tap: 44px')
-    expect(css).toMatch(/\.form button\s*\{[^}]*min-height: var\(--tap\)/)
+    expect(css).toMatch(/\.form input,\s*\.form textarea,\s*\.form select,\s*\.form button\s*\{[^}]*min-height: var\(--tap\)/)
+  })
+
+  it('lets long titles wrap instead of scrolling the page sideways', async () => {
+    const css = await html('/static/styles.css')
+    expect(css).toContain('grid-template-columns: minmax(0, 1fr)')
+    expect(css).toMatch(/\.card-title \{[^}]*overflow-wrap: anywhere/)
   })
 })

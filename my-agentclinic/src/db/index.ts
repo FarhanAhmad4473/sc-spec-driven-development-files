@@ -27,6 +27,11 @@ export function getDb(): Db {
   return shared
 }
 
+/** Swap in a different database (tests use this to start each test from fresh seed data). */
+export function setDb(db: Db): void {
+  shared = db
+}
+
 type AilmentRow = {
   id: number
   agent_id: number

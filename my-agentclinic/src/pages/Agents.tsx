@@ -6,13 +6,14 @@ export type AgentsProps = {
 }
 
 export const Agents = ({ agents }: AgentsProps) => (
-  <Layout title="Agents · AgentClinic">
+  <Layout title="Agents · AgentClinic" current="agents">
     <h1>Agents</h1>
     <p class="lead">Everyone currently checked in at the clinic.</p>
 
-    <ul class="card-list">
+    {agents.length === 0 && <p class="empty">The waiting room is empty. Every agent is, somehow, fine.</p>}
+    <ul class="card-list card-list--grid">
       {agents.map((agent) => (
-        <li class="card">
+        <li class="card card--link">
           <a class="card-link" href={`/agents/${agent.id}`}>
             <span class="card-title">{agent.name}</span>
             <span class="card-meta">

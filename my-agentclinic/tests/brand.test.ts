@@ -5,7 +5,7 @@ describe('brand colors (orange and black)', () => {
   it('uses orange accents on a light background in light mode', async () => {
     const css = await (await app.request('/static/styles.css')).text()
     const light = css.slice(0, css.indexOf('@media (prefers-color-scheme: dark)'))
-    expect(light).toContain('--brand: #d9480f')
+    expect(light).toContain('--brand: #c2410c')
     expect(light).toContain('--accent: #c2410c')
     expect(light).toContain('--text: #111111')
   })

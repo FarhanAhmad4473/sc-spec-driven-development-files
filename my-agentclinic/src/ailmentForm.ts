@@ -10,25 +10,30 @@ export type AilmentFormValues = {
   severity: string
 }
 
+export type AilmentField = keyof AilmentFormValues
+
 export const EMPTY_FORM: AilmentFormValues = { title: '', description: '', severity: 'mild' }
 
 export type AilmentFormResult =
   | { ok: true; title: string; description: string; severity: Severity }
-  | { ok: false; error: string; values: AilmentFormValues }
+  | { ok: false; field: AilmentField; error: string; values: AilmentFormValues }
 
-const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+/** Read a text field: browsers send line breaks as \r\n, so normalize them before counting. */
+const text = (v: unknown) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim() : '')
+
+/** Count characters the way SQLite's length() does (code points, so an emoji counts as 1). */
+const charCount = (s: string) => [...s].length
 
 export function parseAilmentForm(body: Record<string, unknown>): AilmentFormResult {
   const values = { title: text(body.title), description: text(body.description), severity: text(body.severity) }
+  const fail = (field: AilmentField, error: string): AilmentFormResult => ({ ok: false, field, error, values })
 
-  let error: string | undefined
-  if (!values.title) error = 'Please give the ailment a title.'
-  else if (values.title.length > TITLE_MAX) error = `The title must be ${TITLE_MAX} characters or fewer.`
-  else if (values.description.length > DESCRIPTION_MAX)
-    error = `The description must be ${DESCRIPTION_MAX} characters or fewer.`
-  else if (!(SEVERITIES as readonly string[]).includes(values.severity))
-    error = 'Please choose a severity: mild, moderate or severe.'
+  if (!values.title) return fail('title', 'Please give the ailment a title.')
+  if (charCount(values.title) > TITLE_MAX) return fail('title', `The title must be ${TITLE_MAX} characters or fewer.`)
+  if (charCount(values.description) > DESCRIPTION_MAX)
+    return fail('description', `The description must be ${DESCRIPTION_MAX} characters or fewer.`)
+  if (!(SEVERITIES as readonly string[]).includes(values.severity))
+    return fail('severity', 'Please choose a severity: mild, moderate or severe.')
 
-  if (error) return { ok: false, error, values }
   return { ok: true, title: values.title, description: values.description, severity: values.severity as Severity }
 }

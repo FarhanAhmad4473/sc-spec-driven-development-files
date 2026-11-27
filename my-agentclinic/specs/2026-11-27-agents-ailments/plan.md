@@ -49,3 +49,15 @@ Work through the task groups in order. Check off each task as it is done.
 - [x] 5.5 Apply the orange-and-black brand colors to the stylesheet's light and dark
       color tokens, and record them in `specs/tech-stack.md`.
 - [x] 5.6 Mark Phase 2 complete in `specs/roadmap.md` and link this spec.
+
+## 6. Deep-review fixes
+
+Three review passes (correctness, spec vs. code, UX and accessibility) found these.
+
+- [x] 6.1 Normalize `\r\n` and count code points in form validation.
+- [x] 6.2 Add CSRF protection (`hono/csrf`) and a 16 KB body limit (`hono/body-limit`).
+- [x] 6.3 Tie the form error to its field (`aria-invalid`, `aria-describedby`, autofocus, `Error:` title).
+- [x] 6.4 Show a confirmation after a successful report.
+- [x] 6.5 Add `aria-current` to the header nav and a branded 404 page.
+- [x] 6.6 Wrap long titles at 320px; 3:1 field borders; visible focus outlines; replace `:has()` with classes.
+- [x] 6.7 Give each test a fresh in-memory database and make the tests check what `validation.md` claims.

@@ -16,7 +16,9 @@ Vitest, responsive design).
 In scope:
 
 - **SQLite** persistence with `better-sqlite3`: schema and seed data in the repo.
-- **Types** `Agent` and `Ailment` in TypeScript, matching the tables.
+- **Types** `Agent` and `Ailment` in TypeScript, matching the tables (fields are
+  camelCase in TypeScript, e.g. `agentId`, `reportedAt`, and snake_case in SQL),
+  plus `AgentSummary` (an agent with its open-ailment count) for the list page.
 - **Seed data:** 3–4 playful sample agents, each with one or more ailments.
 - **`GET /agents`:** a page listing every agent (name, model, role, number of
   open ailments), each linking to its detail page.
@@ -24,8 +26,10 @@ In scope:
   with severity and status. An unknown or non-numeric id returns `404`.
 - **Report an ailment:** a plain HTML form on the agent page that `POST`s to
   `/agents/:id/ailments`. A valid submission saves the ailment (status `open`)
-  and redirects back to the agent page; an invalid one re-renders the page with
-  an error and status `400`.
+  and redirects back to the agent page, which shows a short confirmation
+  ("Ailment logged. Rest is prescribed."). An invalid one re-renders the page with
+  status `400`, an error tied to the failing field, and the submitted values kept.
+- **Branded 404 page** for unknown agents and unknown routes, inside `Layout`.
 - A link to **Agents** in the header so the new pages can be reached.
 - **Responsive design** for every new page and the form (see `specs/tech-stack.md`).
 - **Brand colors**, orange and black, applied across the site's stylesheet
@@ -80,6 +84,14 @@ Out of scope (later phases):
   validation on the server; success responds with `303 See Other` to `/agents/:id`.
   No client-side JavaScript.
 - **Output is escaped** by Hono JSX, so user text cannot inject HTML.
+- **Form safety:** `hono/csrf` rejects form posts from other sites (Origin check),
+  and `hono/body-limit` rejects bodies over 16 KB with `413`.
+- **Length checks** count characters the way SQLite does (code points), after
+  turning browser line breaks (`\r\n`) into `\n`, so `maxlength` in the browser
+  and the server agree.
+- **Accessibility:** the failing field gets `aria-invalid` and `aria-describedby`
+  pointing at the error, the page title starts with `Error:`, and the current
+  header link has `aria-current="page"`.
 
 ## Audience notes
 
