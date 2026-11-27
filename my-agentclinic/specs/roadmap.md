@@ -15,15 +15,17 @@ Spec: `specs/2026-11-16-hono-skeleton/`
 - [x] Basic JSX layout component: header, main content area, footer.
 - [x] Added along the way: hero image, short looping video, and a base stylesheet.
 
-## Phase 2 — Agents & Ailments
+## Phase 2 — Agents & Ailments ✅ Complete
+
+Spec: `specs/2026-11-27-agents-ailments/`
 
 Combines the former Phases 2–5 (agents list, agent detail, ailments, reporting an ailment).
 
-- Define the `Agent` and `Ailment` types, with SQLite tables and seed data for
+- [x] Define the `Agent` and `Ailment` types, with SQLite tables and seed data for
   a few sample agents and their ailments.
-- `/agents` page listing agents.
-- `/agents/:id` page showing one agent and its ailments.
-- Form on the agent page for an agent to report a new ailment for itself.
+- [x] `/agents` page listing agents.
+- [x] `/agents/:id` page showing one agent and its ailments.
+- [x] Form on the agent page for an agent to report a new ailment for itself.
 
 ## Phase 3 — Therapies catalog
 

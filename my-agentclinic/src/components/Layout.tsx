@@ -4,7 +4,13 @@ import { Header } from './Header.js'
 import { Main } from './Main.js'
 import { Footer } from './Footer.js'
 
-export const Layout = ({ title, children }: { title: string; children?: Child }) => (
+export type LayoutProps = {
+  /** Text for the page's <title>. */
+  title: string
+  children?: Child
+}
+
+export const Layout = ({ title, children }: LayoutProps) => (
   <>
     {raw('<!doctype html>')}
     <html lang="en">

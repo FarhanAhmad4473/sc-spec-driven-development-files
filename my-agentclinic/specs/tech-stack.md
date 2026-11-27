@@ -12,6 +12,8 @@
 - Run on Node.js via `@hono/node-server`.
 - Use plain HTML forms posting to Hono routes for mutations such as booking.
 - Add small amounts of client-side JavaScript only where interactivity truly requires it.
+- Component props are declared as a named, exported TypeScript type next to the
+  component (`export type LayoutProps = { ... }`), never inline in the parameter list.
 
 ### Why Hono
 
@@ -30,6 +32,18 @@
 
 - Modern CSS (a global stylesheet with custom properties).
 - Support light and dark mode.
+- **Brand colors: orange and black.** Orange is the accent (brand name, headings,
+  links, buttons); black and near-black are the text in light mode and the
+  background in dark mode. Colors are CSS custom properties in `static/styles.css`:
+
+  | Token      | Light mode | Dark mode | Used for                        |
+  |------------|------------|-----------|---------------------------------|
+  | `--brand`  | `#d9480f`  | `#ff7a1a` | AgentClinic name in the header  |
+  | `--accent` | `#c2410c`  | `#ff8a3d` | headings, links, buttons        |
+  | `--text`   | `#111111`  | `#f5f5f5` | body text                       |
+  | `--bg`     | `#fff8f1`  | `#0d0d0d` | page background                 |
+
+  Text and accent colors keep WCAG AA contrast (4.5:1 for body text) against the background.
 - Target current evergreen browsers (Chrome, Edge, Firefox, Safari).
 
 ### Responsive design
