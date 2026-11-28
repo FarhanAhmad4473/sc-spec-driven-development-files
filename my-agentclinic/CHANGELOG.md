@@ -2,8 +2,24 @@
 
 All notable changes to AgentClinic, newest first.
 
+## 2026-11-27
+
+- Wrote the Phase 2 "Agents & Ailments" feature spec: plan, requirements and validation.
+- Added SQLite storage (`better-sqlite3`) with `Agent` and `Ailment` types, and four playful sample agents and their ailments loaded into a fresh database.
+- Added the `/agents` page listing every agent with its open-ailment count, and an Agents link in the header.
+- Added an agent page at `/agents/:id` showing the agent and its ailments, newest first, with severity and status badges.
+- Added a form on the agent page to report a new ailment, with a confirmation on success and clear, accessible errors that keep what was typed.
+- Added a branded "Not found" page for unknown agents and pages.
+- Protected the report form against cross-site posts (CSRF) and oversized requests.
+- Changed the brand colors to orange and black in light and dark mode, and recorded them in the tech stack.
+- Moved every component's props into a named TypeScript type.
+- Improved accessibility and small screens: long titles wrap at 320px, visible focus outlines, stronger form field borders, and the current nav link is marked.
+- Added Vitest tests for the agents pages, the form and the brand colors, each starting from a fresh database.
+- Marked roadmap Phase 2 (Agents & Ailments) as complete.
+
 ## 2026-11-16
 
+- Combined roadmap Phases 2–5 into a single Phase 2, Agents & Ailments.
 - Made Vitest the project's validation framework: added it to the tech stack, added a `test:watch` script, and moved the tests into `tests/` with a `vitest.config.ts`.
 - Added a component test suite covering `Header`, `Main`, `Footer` and `Layout` on their own.
 - Made responsive design a requirement across the mission, tech stack, roadmap and Phase 1 spec.
