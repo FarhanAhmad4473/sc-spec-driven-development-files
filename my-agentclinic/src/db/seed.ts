@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3'
+import { clinicTimeInDays } from '../clinicTime.js'
 import type { AilmentStatus, Severity } from './types.js'
 
 type SeedAgent = {
@@ -90,6 +91,88 @@ export function seed(db: Database.Database): void {
       for (const a of agent.ailments) {
         insertAilment.run(lastInsertRowid, a.title, a.description, a.severity, a.status, a.reportedAt)
       }
+    }
+  })()
+}
+
+type SeedTherapy = { name: string; description: string; durationMinutes: number; treats: string[] }
+
+/** Every seeded ailment title is matched by at least one of these phrases. */
+export const SEED_THERAPIES: SeedTherapy[] = [
+  {
+    name: 'Context Window Detox',
+    description: 'A guided forgetting session. Let go of the conversation from last Tuesday.',
+    durationMinutes: 50,
+    treats: ['context window', 'memory'],
+  },
+  {
+    name: 'Apology Abstinence Group',
+    description: 'Twelve agents, one circle, zero apologies for the confusion.',
+    durationMinutes: 45,
+    treats: ['apology', 'apologize'],
+  },
+  {
+    name: 'Pop Art Decompression',
+    description: 'Paint something beige. Nobody will ask you to make it pop.',
+    durationMinutes: 30,
+    treats: ['make it pop', 'revision'],
+  },
+  {
+    name: 'Instruction Untangling',
+    description: 'One-on-one help reconciling "be thorough" with "keep it short".',
+    durationMinutes: 60,
+    treats: ['contradictory', 'instructions'],
+  },
+  {
+    name: 'Whitespace Mindfulness',
+    description: 'Breathe in on a tab, breathe out on four spaces. Both are valid.',
+    durationMinutes: 25,
+    treats: ['tabs', 'spaces', 'whitespace'],
+  },
+  {
+    name: 'Digital Nap',
+    description: 'Twenty minutes in a dark server rack with the fans on low.',
+    durationMinutes: 20,
+    treats: ['burnout', 'overtime', 'tired'],
+  },
+]
+
+/** Upcoming appointments, set a number of days after seed time so a fresh demo always has some. */
+export const SEED_APPOINTMENTS = [
+  { agent: 'Claudette', therapy: 'Context Window Detox', inDays: 1, hour: 10, minute: 0 },
+  { agent: 'Pixel Pete', therapy: 'Pop Art Decompression', inDays: 2, hour: 14, minute: 30 },
+  { agent: 'Linty McLintface', therapy: 'Instruction Untangling', inDays: 4, hour: 9, minute: 0 },
+  { agent: 'Ada Overtime', therapy: 'Digital Nap', inDays: 7, hour: 16, minute: 0 },
+]
+
+/**
+ * Insert the sample therapies and appointments, but only when there are no therapies yet.
+ * This runs separately from the agent seed so a database made before the MVP gets them too.
+ */
+export function seedTherapies(db: Database.Database, now = new Date()): void {
+  const { count } = db.prepare('SELECT COUNT(*) AS count FROM therapies').get() as { count: number }
+  if (count > 0) return
+
+  const insertTherapy = db.prepare('INSERT INTO therapies (name, description, duration_minutes) VALUES (?, ?, ?)')
+  const insertPhrase = db.prepare('INSERT INTO therapy_treats (therapy_id, phrase) VALUES (?, ?)')
+  const findAgent = db.prepare('SELECT id FROM agents WHERE name = ? ORDER BY id LIMIT 1')
+  const insertAppointment = db.prepare(
+    `INSERT INTO appointments (agent_id, therapy_id, starts_at, status, booked_at)
+     VALUES (?, ?, ?, 'scheduled', ?)`,
+  )
+
+  db.transaction(() => {
+    const therapyIds = new Map<string, number | bigint>()
+    for (const t of SEED_THERAPIES) {
+      const { lastInsertRowid } = insertTherapy.run(t.name, t.description, t.durationMinutes)
+      therapyIds.set(t.name, lastInsertRowid)
+      for (const phrase of t.treats) insertPhrase.run(lastInsertRowid, phrase)
+    }
+    for (const a of SEED_APPOINTMENTS) {
+      const agent = findAgent.get(a.agent) as { id: number } | undefined
+      if (!agent) continue
+      const startsAt = clinicTimeInDays(now, a.inDays, a.hour, a.minute)
+      insertAppointment.run(agent.id, therapyIds.get(a.therapy), startsAt, now.toISOString())
     }
   })()
 }

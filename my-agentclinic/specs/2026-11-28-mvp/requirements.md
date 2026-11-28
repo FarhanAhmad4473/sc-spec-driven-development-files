@@ -102,9 +102,10 @@ In TypeScript, `Therapy` carries `treats: string[]`.
 - **Cancel:** `POST /appointments/:id/cancel` sets the status to `cancelled` and
   responds `303` to the agent page. Unknown ids return `404`; cancelling an
   already-cancelled appointment is a harmless no-op.
-- **Seed data:** therapies and their phrases are seeded with the agents (only when
-  `agents` is empty). Seeded appointments are set 1–7 days after seed time so the
-  dashboard is never empty on a fresh demo.
+- **Seed data:** therapies, their phrases and the sample appointments are seeded
+  only when the `therapies` table is empty, separately from the agent seed, so a
+  database created before the MVP also gets them. Seeded appointments are set 1–7
+  days after seed time so the dashboard is never empty on a fresh demo.
 - **Testable clock:** form parsing and "upcoming" queries take `now` as a
   parameter (default: the current time) so tests can fix it.
 - **Code layout** follows Phase 2: types in `src/db/types.ts`, tables in
