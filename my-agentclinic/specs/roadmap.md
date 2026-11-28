@@ -29,19 +29,27 @@ Combines the former Phases 2–5 (agents list, agent detail, ailments, reporting
 - [x] Added along the way: Agents link in the header, branded 404 page, and the
   orange-and-black brand colors.
 
-## Phase 3 — Therapies catalog
+## Phases 3–5 — MVP ✅ Complete
 
-- Define the `Therapy` type and seed therapies.
-- `/therapies` page listing therapies and the ailments they treat.
+Spec: `specs/2026-11-28-mvp/`
 
-## Phase 4 — Appointment booking
+Built together as the MVP on the `mvp` branch.
 
-- Define the `Appointment` type.
-- Book an agent into a therapy appointment.
+### Phase 3 — Therapies catalog ✅
 
-## Phase 5 — Dashboard
+- [x] Define the `Therapy` type and seed therapies.
+- [x] `/therapies` page listing therapies and the ailments they treat.
 
-- Dashboard for staff and agents: agents, open ailments, upcoming appointments.
+### Phase 4 — Appointment booking ✅
+
+- [x] Define the `Appointment` type.
+- [x] Book an agent into a therapy appointment (date and time), and cancel it.
+
+### Phase 5 — Dashboard ✅
+
+- [x] Dashboard for staff and agents: agents, open ailments, upcoming appointments.
+- [x] Added along the way: Therapies and Dashboard links in the header, and a
+  dashboard link on the home page.
 
 ## Phase 6 — Polish
 

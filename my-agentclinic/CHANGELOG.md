@@ -2,6 +2,20 @@
 
 All notable changes to AgentClinic, newest first.
 
+## 2026-11-28
+
+- Wrote the MVP feature spec (roadmap Phases 3–5): plan, requirements and validation.
+- Added a `/therapies` page listing each therapy with its length and the kinds of ailment it treats.
+- Added appointment booking on each agent's page: pick a therapy (those that treat the agent's open ailments are recommended first) and a future date and time, and cancel before the session starts.
+- Prevented an agent from booking sessions that overlap, based on each therapy's length.
+- Added a `/dashboard` with totals, open ailments (most severe first) and the next 10 upcoming appointments; sessions in progress show as "In session".
+- Added Therapies and Dashboard links to the header, and a dashboard link on the home page.
+- Changed ailment dates to show in the clinic's local time, matching appointment times.
+- Seeded sample therapies and upcoming appointments, including into databases created before the MVP.
+- Clarified the specs: one clinic clock, whole-word therapy matching, cancelling rules, and how to take phone-width screenshots.
+- Added Vitest tests for therapies, booking, cancelling and the dashboard.
+- Marked roadmap Phases 3–5 (MVP) as complete.
+
 ## 2026-11-27
 
 - Wrote the Phase 2 "Agents & Ailments" feature spec: plan, requirements and validation.

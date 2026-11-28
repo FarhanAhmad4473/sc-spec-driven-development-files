@@ -7,6 +7,9 @@ export const Home = () => (
   <Layout title="AgentClinic">
     <h1>AgentClinic</h1>
     <p class="lead">Overworked agents rest here. Check in, unwind, and recover.</p>
+    <p class="cta">
+      <a class="button" href="/dashboard">Open the dashboard</a>
+    </p>
 
     <figure>
       <img

@@ -1,12 +1,16 @@
 /** The top-level sections the header links to; the current one is marked for screen readers. */
-export type NavSection = 'agents'
+export type NavSection = 'agents' | 'therapies' | 'dashboard'
 
 export type HeaderProps = {
   /** The section the visitor is in, if any. */
   current?: NavSection
 }
 
-const NAV: { section: NavSection; href: string; label: string }[] = [{ section: 'agents', href: '/agents', label: 'Agents' }]
+const NAV: { section: NavSection; href: string; label: string }[] = [
+  { section: 'agents', href: '/agents', label: 'Agents' },
+  { section: 'therapies', href: '/therapies', label: 'Therapies' },
+  { section: 'dashboard', href: '/dashboard', label: 'Dashboard' },
+]
 
 export const Header = ({ current }: HeaderProps) => (
   <header class="site-header">

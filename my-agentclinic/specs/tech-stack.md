@@ -62,6 +62,24 @@ Every page must follow responsive design. This applies from the first phase, not
 - **Touch friendly:** links and buttons have tap targets of at least `44px` high.
 - **Verified** with tests where possible (markup and stylesheet rules) and by
   checking the page at phone (`375px`) and desktop (`1280px`) widths.
+- **How to take the screenshots:** run the app, then use headless Chrome
+  (`--headless=new --screenshot`, adding `--force-dark-mode` for dark mode).
+  Headless Chrome on macOS will not make its window narrower than about 500px,
+  so a plain `--window-size=375,…` screenshot is a cropped 500px layout, not a
+  real phone width. For widths under 500px, screenshot a small local HTML file
+  that loads the page in an `<iframe>` exactly that wide (e.g. `width: 375px`),
+  with the window set to the same width. Also check `320px` for horizontal scrolling.
+
+## Time
+
+- The clinic runs on **one clock: the server's local time.** "Now" and "today"
+  always mean the server's local time.
+- Times people choose (appointments) are stored as local `YYYY-MM-DDTHH:MM`
+  strings with no time zone. Timestamps the server records (`reported_at`,
+  `booked_at`) are stored in ISO 8601 UTC and shown in local time.
+- No time-zone support: the clinic, its staff and its booth demo share one clock.
+- Code that depends on "now" takes it as a parameter (defaulting to the current
+  time) so tests can fix the clock.
 
 ## Testing
 
