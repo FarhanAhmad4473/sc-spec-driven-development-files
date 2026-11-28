@@ -62,3 +62,18 @@ Work through the task groups in order. Check off each task as it is done.
 - [x] 7.2 Give agent links on dashboard cards a `44px` tap target.
 - [x] 7.3 Take 375px screenshots inside a 375px iframe: headless Chrome on macOS
       won't size its window below about 500px, so the plain screenshots were cropped, not true 375px.
+
+## 8. Spec clarifications (after the MVP review)
+
+- [x] 8.1 One clinic clock: show ailment dates in local time, like appointments;
+      add a "Time" section to `specs/tech-stack.md`.
+- [x] 8.2 Block bookings that overlap one of the agent's sessions (start + duration),
+      not just the same start time.
+- [x] 8.3 Count a session in progress as upcoming and mark it "In session".
+- [x] 8.4 Match therapy phrases as whole words, in the title or description.
+- [x] 8.5 Allow cancelling only before a session starts (`409` after); record that
+      there is no authentication for booking or cancelling.
+- [x] 8.6 Record the edge cases: 365 days ahead is allowed, therapies in name
+      order, and the dashboard lists the next 10 appointments with a total.
+- [x] 8.7 Record the seeding rule (done in 7.1).
+- [x] 8.8 Write down how to take narrow-width screenshots in `specs/tech-stack.md`.

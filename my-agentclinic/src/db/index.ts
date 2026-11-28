@@ -150,28 +150,48 @@ const toAppointment = (r: AppointmentRow): Appointment => ({
   bookedAt: r.booked_at,
 })
 
+/** SQL for when appointment `p` ends: its start plus its therapy `t`'s duration, in clinic time. */
+const ENDS_AT = `strftime('%Y-%m-%dT%H:%M', p.starts_at, '+' || t.duration_minutes || ' minutes')`
+
 export type UpcomingOptions = {
   /** Only this agent's appointments; all agents when left out. */
   agentId?: number
+  /** At most this many, soonest first; all when left out. */
+  limit?: number
   now?: Date
 }
 
-/** Scheduled appointments later than now, soonest first, with agent and therapy names. */
-export function listUpcomingAppointments(db: Db, { agentId, now = new Date() }: UpcomingOptions = {}): AppointmentView[] {
+/**
+ * Scheduled appointments that have not ended yet (in session now, or later), soonest first,
+ * with agent and therapy names.
+ */
+export function listUpcomingAppointments(
+  db: Db,
+  { agentId, limit, now = new Date() }: UpcomingOptions = {},
+): AppointmentView[] {
+  const clinicNow = toClinicTime(now)
   const rows = db
     .prepare(
-      `SELECT p.*, a.name AS agent_name, t.name AS therapy_name
+      `SELECT p.*, a.name AS agent_name, t.name AS therapy_name, ${ENDS_AT} AS ends_at
          FROM appointments p
          JOIN agents a ON a.id = p.agent_id
          JOIN therapies t ON t.id = p.therapy_id
-        WHERE p.status = 'scheduled' AND p.starts_at > ? AND (? IS NULL OR p.agent_id = ?)
-        ORDER BY p.starts_at, p.id`,
+        WHERE p.status = 'scheduled' AND ${ENDS_AT} > ? AND (? IS NULL OR p.agent_id = ?)
+        ORDER BY p.starts_at, p.id
+        LIMIT ?`,
     )
-    .all(toClinicTime(now), agentId ?? null, agentId ?? null) as (AppointmentRow & {
+    .all(clinicNow, agentId ?? null, agentId ?? null, limit ?? -1) as (AppointmentRow & {
     agent_name: string
     therapy_name: string
+    ends_at: string
   })[]
-  return rows.map((r) => ({ ...toAppointment(r), agentName: r.agent_name, therapyName: r.therapy_name }))
+  return rows.map((r) => ({
+    ...toAppointment(r),
+    agentName: r.agent_name,
+    therapyName: r.therapy_name,
+    endsAt: r.ends_at,
+    inProgress: r.starts_at <= clinicNow,
+  }))
 }
 
 export function getAppointment(db: Db, id: number): Appointment | undefined {
@@ -179,12 +199,15 @@ export function getAppointment(db: Db, id: number): Appointment | undefined {
   return row && toAppointment(row)
 }
 
-/** True when the agent already has a scheduled appointment starting at this time. */
-export function isAgentBookedAt(db: Db, agentId: number, startsAt: string): boolean {
+/** True when one of the agent's scheduled appointments overlaps the session from `startsAt` to `endsAt`. */
+export function hasOverlappingAppointment(db: Db, agentId: number, startsAt: string, endsAt: string): boolean {
   return (
     db
-      .prepare("SELECT 1 FROM appointments WHERE agent_id = ? AND starts_at = ? AND status = 'scheduled'")
-      .get(agentId, startsAt) !== undefined
+      .prepare(
+        `SELECT 1 FROM appointments p JOIN therapies t ON t.id = p.therapy_id
+          WHERE p.agent_id = ? AND p.status = 'scheduled' AND p.starts_at < ? AND ${ENDS_AT} > ?`,
+      )
+      .get(agentId, endsAt, startsAt) !== undefined
   )
 }
 
@@ -228,7 +251,8 @@ export function countSummary(db: Db, now = new Date()): ClinicSummary {
     .prepare(
       `SELECT (SELECT COUNT(*) FROM agents) AS agents,
               (SELECT COUNT(*) FROM ailments WHERE status = 'open') AS openAilments,
-              (SELECT COUNT(*) FROM appointments WHERE status = 'scheduled' AND starts_at > ?) AS upcomingAppointments`,
+              (SELECT COUNT(*) FROM appointments p JOIN therapies t ON t.id = p.therapy_id
+                WHERE p.status = 'scheduled' AND ${ENDS_AT} > ?) AS upcomingAppointments`,
     )
     .get(toClinicTime(now)) as ClinicSummary
 }

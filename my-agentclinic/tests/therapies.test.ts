@@ -53,6 +53,17 @@ describe('therapyTreats', () => {
     expect(therapyTreats(detox, { title: 'Tabs vs. spaces trauma' })).toBe(false)
     expect(therapyTreats(detox, { title: 'Window shopping' })).toBe(false)
   })
+
+  it('matches whole words only', () => {
+    const whitespace = { treats: ['spaces', 'tabs'] }
+    expect(therapyTreats(whitespace, { title: 'Tabs vs. spaces trauma' })).toBe(true)
+    expect(therapyTreats(whitespace, { title: 'Namespaces confusion' })).toBe(false)
+    expect(therapyTreats(whitespace, { title: 'Too many browser tabsets' })).toBe(false)
+  })
+
+  it('also looks in the description', () => {
+    expect(therapyTreats(detox, { title: 'Feeling bloated', description: 'My context window is full.' })).toBe(true)
+  })
 })
 
 describe('GET /therapies', () => {

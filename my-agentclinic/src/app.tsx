@@ -17,7 +17,7 @@ import {
   getAppointment,
   getDb,
   getTherapy,
-  isAgentBookedAt,
+  hasOverlappingAppointment,
   listAgents,
   listAilments,
   listOpenAilments,
@@ -28,6 +28,10 @@ import {
 import type { Agent } from './db/types.js'
 import { parseAilmentForm } from './ailmentForm.js'
 import { parseAppointmentForm } from './appointmentForm.js'
+import { toClinicTime } from './clinicTime.js'
+
+/** The dashboard lists this many upcoming appointments; its total counts them all. */
+export const DASHBOARD_APPOINTMENTS = 10
 
 export const app = new Hono()
 
@@ -53,7 +57,7 @@ app.get('/dashboard', (c) => {
     <Dashboard
       summary={countSummary(db)}
       openAilments={listOpenAilments(db)}
-      appointments={listUpcomingAppointments(db)}
+      appointments={listUpcomingAppointments(db, { limit: DASHBOARD_APPOINTMENTS })}
     />,
   )
 })
@@ -109,8 +113,8 @@ app.post('/agents/:id/appointments', async (c) => {
   if (!agent) return c.html(agentNotFound(), 404)
 
   const result = parseAppointmentForm(await c.req.parseBody(), {
-    therapyExists: (id) => getTherapy(db, id) !== undefined,
-    agentBookedAt: (startsAt) => isAgentBookedAt(db, agent.id, startsAt),
+    findTherapy: (id) => getTherapy(db, id),
+    overlapsBooking: (startsAt, endsAt) => hasOverlappingAppointment(db, agent.id, startsAt, endsAt),
   })
   if (!result.ok) {
     return c.html(
@@ -128,6 +132,12 @@ app.post('/appointments/:id/cancel', (c) => {
   const id = parseId(c.req.param('id'))
   const appointment = id === undefined ? undefined : getAppointment(db, id)
   if (!appointment) return c.html(<NotFound thing="appointment" />, 404)
+
+  // A session that has started (or ended) can no longer be cancelled.
+  if (appointment.status === 'scheduled' && appointment.startsAt <= toClinicTime(new Date())) {
+    const agent = getAgent(db, appointment.agentId)!
+    return c.html(agentPage(db, agent, { appointmentError: 'That session has already started, so it can’t be cancelled.' }), 409)
+  }
 
   cancelAppointment(db, appointment.id)
   return c.redirect(`/agents/${appointment.agentId}?appointment=cancelled#appointments-heading`, 303)

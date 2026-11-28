@@ -29,8 +29,9 @@ In scope:
     and a future date and time, and `POST` to `/agents/:id/appointments`.
     Therapies that treat one of the agent's open ailments are listed first, under
     "Recommended for you"; all other therapies follow under "Other therapies".
-  - The agent page lists the agent's **upcoming appointments**, soonest first,
-    each with a **Cancel** button that `POST`s to `/appointments/:id/cancel`.
+  - The agent page lists the agent's **upcoming appointments**, soonest first.
+    Each one that has not started has a **Cancel** button that `POST`s to
+    `/appointments/:id/cancel`; a session in progress is marked **In session**.
   - A valid booking redirects back to the agent page with a confirmation
     ("Appointment booked. Your couch awaits."); an invalid one re-renders with `400`,
     an error tied to the failing field, and the submitted values kept.
@@ -39,8 +40,9 @@ In scope:
     - totals: agents, open ailments, upcoming appointments;
     - **open ailments** across all agents, most severe first, then newest, each
       linking to its agent;
-    - **upcoming appointments** across all agents, soonest first, each showing
-      the agent (linked), therapy and time.
+    - the next **10 upcoming appointments** across all agents, soonest first, each
+      showing the agent (linked), therapy and time, with "Showing the next 10 of N"
+      when there are more (the total above still counts them all).
 - **Navigation:** the header links to Agents, Therapies and Dashboard, with
   `aria-current="page"` on the current section. The home page links to the dashboard.
 - **Responsive design** and **brand colors** on every new page and form
@@ -89,19 +91,34 @@ In TypeScript, `Therapy` carries `treats: string[]`.
 ## Decisions
 
 - **Matching therapies to ailments:** a therapy treats an ailment when one of its
-  `treats` phrases appears in the ailment's title, ignoring case. Seed phrases are
-  chosen so every seeded ailment kind has at least one therapy.
-- **Clinic time:** the booking form uses `<input type="datetime-local">`, whose
-  value (`YYYY-MM-DDTHH:MM`) is stored as is and compared with the server's local
-  clock. Times are shown as written, e.g. "Fri 4 Dec 2026, 14:30". No time zones.
+  `treats` phrases appears as **whole words** in the ailment's **title or
+  description**, ignoring case ("spaces" matches "Tabs vs. spaces", not
+  "Namespaces"). Seed phrases are chosen so every seeded ailment kind has at least
+  one therapy. Within each group of the therapy `<select>`, therapies are in name order.
+- **One clinic clock:** "now" and "today" always mean the **server's local time**
+  (see "Time" in `specs/tech-stack.md`). Appointment times use
+  `<input type="datetime-local">`; the value (`YYYY-MM-DDTHH:MM`) is stored as is
+  and shown as written, e.g. "Fri 4 Dec 2026, 14:30". Timestamps the server sets
+  (`reported_at`, `booked_at`) are stored in ISO 8601 UTC but **shown** in the
+  clinic's local time, so an ailment's date and an appointment's date always agree.
+- **Sessions have a length:** an appointment runs from `starts_at` to
+  `starts_at` + the therapy's `duration_minutes` (its **end**).
 - **Booking rules** (checked on the server): the therapy must exist; the time
-  must be a valid `YYYY-MM-DDTHH:MM`, in the future, and no more than 365 days ahead;
-  the agent may not already have a `scheduled` appointment at the same time.
-- **Upcoming** means `status = 'scheduled'` and `starts_at` later than now.
-  Cancelled and past appointments are not shown.
+  must be a valid `YYYY-MM-DDTHH:MM` later than the current minute, and no later
+  than the same minute 365 days from now (365 days ahead is allowed); and the new
+  session may not **overlap** any of the agent's `scheduled` sessions. Sessions that
+  only touch (one ends at 10:50, the next starts at 10:50) do not overlap.
+  Cancelled appointments never block a booking.
+- **Upcoming** means `status = 'scheduled'` and the session's **end** is later
+  than now. A session that has started but not ended is **in progress** and is
+  shown as "In session"; ended and cancelled appointments are not shown.
 - **Cancel:** `POST /appointments/:id/cancel` sets the status to `cancelled` and
-  responds `303` to the agent page. Unknown ids return `404`; cancelling an
-  already-cancelled appointment is a harmless no-op.
+  responds `303` to the agent page. Only sessions that have **not started** can be
+  cancelled: one that has started or ended returns `409` with the agent page and
+  an error. Unknown ids return `404`; cancelling an already-cancelled appointment
+  is a harmless no-op.
+- **No authentication** (see `specs/mission.md` non-goals): any visitor may book or
+  cancel an appointment for any agent, just as any visitor may report an ailment.
 - **Seed data:** therapies, their phrases and the sample appointments are seeded
   only when the `therapies` table is empty, separately from the agent seed, so a
   database created before the MVP also gets them. Seeded appointments are set 1–7

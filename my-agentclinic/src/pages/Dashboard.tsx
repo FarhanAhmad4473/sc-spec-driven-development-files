@@ -6,7 +6,7 @@ export type DashboardProps = {
   summary: ClinicSummary
   /** Open ailments across all agents, most severe first. */
   openAilments: OpenAilment[]
-  /** Upcoming appointments across all agents, soonest first. */
+  /** The next few upcoming appointments across all agents, soonest first; the summary counts them all. */
   appointments: AppointmentView[]
 }
 
@@ -59,12 +59,18 @@ export const Dashboard = ({ summary, openAilments, appointments }: DashboardProp
             <li class="card dashboard-appointment">
               <span class="card-title">{appt.therapyName}</span>
               <span class="card-meta">
+                {appt.inProgress && <span class="badge in-session">In session</span>}
                 <time datetime={appt.startsAt}>{formatClinicTime(appt.startsAt)}</time>
                 <a href={`/agents/${appt.agentId}`}>{appt.agentName}</a>
               </span>
             </li>
           ))}
         </ul>
+      )}
+      {summary.upcomingAppointments > appointments.length && (
+        <p class="more">
+          Showing the next {appointments.length} of {summary.upcomingAppointments}. See each agent's page for the rest.
+        </p>
       )}
     </section>
   </Layout>

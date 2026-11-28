@@ -89,14 +89,35 @@ describe('POST /agents/:id/appointments', () => {
     expect(res.status).toBe(303)
   })
 
-  it('rejects a time the agent is already booked', async () => {
-    const agent = agentByName('Claudette')
-    const seeded = listUpcomingAppointments(getDb(), { agentId: agent.id })[0]!
-    const before = appointmentCount()
-    const res = await book(agent.id, { therapyId: String(therapyByName('Digital Nap').id), startsAt: seeded.startsAt })
-    expect(res.status).toBe(400)
-    expect(await res.text()).toContain('already have an appointment at that time')
-    expect(appointmentCount()).toBe(before)
+  describe('overlapping sessions', () => {
+    // Claudette's seeded Context Window Detox runs 2026-12-02 10:00–10:50; Digital Nap lasts 20 min.
+    const tryBook = (startsAt: string) =>
+      book(agentByName('Claudette').id, { therapyId: String(therapyByName('Digital Nap').id), startsAt })
+
+    for (const [name, startsAt] of [
+      ['the same start time', '2026-12-02T10:00'],
+      ['a start during the session', '2026-12-02T10:30'],
+      ['a session that runs into it', '2026-12-02T09:45'],
+    ]) {
+      it(`rejects ${name}`, async () => {
+        const before = appointmentCount()
+        const res = await tryBook(startsAt!)
+        expect(res.status).toBe(400)
+        expect(await res.text()).toContain('overlaps another appointment')
+        expect(appointmentCount()).toBe(before)
+      })
+    }
+
+    it('accepts sessions that end as it starts or start as it ends', async () => {
+      expect((await tryBook('2026-12-02T09:40')).status).toBe(303)
+      expect((await tryBook('2026-12-02T10:50')).status).toBe(303)
+    })
+
+    it('ignores cancelled appointments', async () => {
+      const appt = listUpcomingAppointments(getDb(), { agentId: agentByName('Claudette').id })[0]!
+      await post(`/appointments/${appt.id}/cancel`)
+      expect((await tryBook('2026-12-02T10:00')).status).toBe(303)
+    })
   })
 
   it('keeps the chosen therapy selected after an error', async () => {
@@ -147,6 +168,17 @@ describe('POST /appointments/:id/cancel', () => {
     expect(count("SELECT COUNT(*) AS n FROM appointments WHERE status = 'cancelled'")).toBe(1)
   })
 
+  it('refuses with 409 once the session has started, and changes nothing', async () => {
+    const agent = agentByName('Ada Overtime')
+    const { lastInsertRowid } = getDb()
+      .prepare("INSERT INTO appointments (agent_id, therapy_id, starts_at, status, booked_at) VALUES (?, 1, '2026-12-01T08:30', 'scheduled', '')")
+      .run(agent.id)
+    const res = await post(`/appointments/${lastInsertRowid}/cancel`)
+    expect(res.status).toBe(409)
+    expect(await res.text()).toContain('already started')
+    expect(count("SELECT COUNT(*) AS n FROM appointments WHERE status = 'cancelled'")).toBe(0)
+  })
+
   it('returns 404 for an unknown or non-numeric id', async () => {
     expect((await post('/appointments/9999/cancel')).status).toBe(404)
     expect((await post('/appointments/abc/cancel')).status).toBe(404)
@@ -158,7 +190,30 @@ describe('upcoming appointments', () => {
     expect(listUpcomingAppointments(getDb())).toHaveLength(SEED_APPOINTMENTS.length)
   })
 
-  it('shows only scheduled appointments later than now, soonest first', () => {
+  it('includes a session in progress, marked "In session" without a Cancel button', async () => {
+    const agent = agentByName('Ada Overtime')
+    // Context Window Detox (50 min) from 08:30 is still running at 09:00.
+    getDb()
+      .prepare("INSERT INTO appointments (agent_id, therapy_id, starts_at, status, booked_at) VALUES (?, 1, '2026-12-01T08:30', 'scheduled', '')")
+      .run(agent.id)
+    const [first] = listUpcomingAppointments(getDb(), { agentId: agent.id })
+    expect(first).toMatchObject({ startsAt: '2026-12-01T08:30', endsAt: '2026-12-01T09:20', inProgress: true })
+
+    const section = appointmentsSection(await html(`/agents/${agent.id}`))
+    const card = section.slice(0, section.indexOf('</li>'))
+    expect(card).toContain('In session')
+    expect(card).not.toContain('/cancel')
+  })
+
+  it('drops a session once it has ended', () => {
+    const agent = agentByName('Ada Overtime')
+    getDb()
+      .prepare("INSERT INTO appointments (agent_id, therapy_id, starts_at, status, booked_at) VALUES (?, 1, '2026-12-01T08:00', 'scheduled', '')")
+      .run(agent.id) // 08:00–08:50, over by 09:00
+    expect(listUpcomingAppointments(getDb(), { agentId: agent.id }).map((a) => a.startsAt)).toEqual(['2026-12-08T16:00'])
+  })
+
+  it('shows only scheduled appointments that have not ended, soonest first', () => {
     const db = getDb()
     const agent = agentByName('Ada Overtime')
     const insert = db.prepare(
@@ -188,7 +243,16 @@ describe('form safety', () => {
 })
 
 describe('parseAppointmentForm', () => {
-  const checks = { therapyExists: () => true, agentBookedAt: () => false, now: NOW }
+  const checks = { findTherapy: () => ({ durationMinutes: 30 }), overlapsBooking: () => false, now: NOW }
+
+  it('checks overlap against the session end, start plus duration', () => {
+    const seen: string[][] = []
+    parseAppointmentForm(
+      { therapyId: '2', startsAt: '2026-12-01T23:45' },
+      { ...checks, overlapsBooking: (s, e) => (seen.push([s, e]), false) },
+    )
+    expect(seen).toEqual([['2026-12-01T23:45', '2026-12-02T00:15']])
+  })
 
   it('accepts a valid therapy and future time', () => {
     expect(parseAppointmentForm({ therapyId: '2', startsAt: TOMORROW_3PM }, checks)).toEqual({

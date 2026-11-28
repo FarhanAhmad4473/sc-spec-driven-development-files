@@ -1,6 +1,6 @@
-import { clinicTimeInDays, isClinicTime, toClinicTime } from './clinicTime.js'
+import { addMinutes, clinicTimeInDays, isClinicTime, toClinicTime } from './clinicTime.js'
 
-/** How far ahead an appointment may be booked. */
+/** How far ahead an appointment may be booked: up to and including the same minute 365 days from now. */
 export const MAX_DAYS_AHEAD = 365
 
 /** What the visitor chose in the book-a-therapy form, kept so it can be shown again. */
@@ -15,8 +15,10 @@ export const EMPTY_BOOKING: AppointmentFormValues = { therapyId: '', startsAt: '
 
 /** Facts the parser needs from the database, passed in so it stays a plain function. */
 export type BookingChecks = {
-  therapyExists: (id: number) => boolean
-  agentBookedAt: (startsAt: string) => boolean
+  /** The therapy's duration, or undefined when there is no such therapy. */
+  findTherapy: (id: number) => { durationMinutes: number } | undefined
+  /** True when the agent already has a scheduled session overlapping this one. */
+  overlapsBooking: (startsAt: string, endsAt: string) => boolean
   now?: Date
 }
 
@@ -33,15 +35,16 @@ export function parseAppointmentForm(body: Record<string, unknown>, checks: Book
   const now = checks.now ?? new Date()
 
   const therapyId = /^[1-9]\d*$/.test(values.therapyId) ? Number(values.therapyId) : undefined
-  if (therapyId === undefined || !checks.therapyExists(therapyId)) return fail('therapyId', 'Please choose a therapy.')
+  const therapy = therapyId === undefined ? undefined : checks.findTherapy(therapyId)
+  if (therapyId === undefined || !therapy) return fail('therapyId', 'Please choose a therapy.')
 
   if (!values.startsAt) return fail('startsAt', 'Please choose a date and time.')
   if (!isClinicTime(values.startsAt)) return fail('startsAt', 'Please enter a real date and time.')
   if (values.startsAt <= toClinicTime(now)) return fail('startsAt', 'Please choose a time in the future.')
   if (values.startsAt > clinicTimeInDays(now, MAX_DAYS_AHEAD))
     return fail('startsAt', `Appointments can be booked up to ${MAX_DAYS_AHEAD} days ahead.`)
-  if (checks.agentBookedAt(values.startsAt))
-    return fail('startsAt', 'You already have an appointment at that time. Even agents can only be on one couch.')
+  if (checks.overlapsBooking(values.startsAt, addMinutes(values.startsAt, therapy.durationMinutes)))
+    return fail('startsAt', 'That overlaps another appointment you have booked. Even agents can only be on one couch.')
 
   return { ok: true, therapyId, startsAt: values.startsAt }
 }

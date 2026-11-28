@@ -53,8 +53,15 @@ export type Appointment = {
   bookedAt: string
 }
 
-/** An appointment with the names needed to show it. */
-export type AppointmentView = Appointment & { agentName: string; therapyName: string }
+/** An appointment with what is needed to show it. */
+export type AppointmentView = Appointment & {
+  agentName: string
+  therapyName: string
+  /** Clinic time the session ends: start plus the therapy's duration. */
+  endsAt: string
+  /** True when the session has started but not yet ended. */
+  inProgress: boolean
+}
 
 export type NewAppointment = {
   agentId: number

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { app } from '../src/app.js'
 import { formatClinicTime } from '../src/clinicTime.js'
+import { DASHBOARD_APPOINTMENTS } from '../src/app.js'
 import { getDb, listUpcomingAppointments } from '../src/db/index.js'
 import { agentByName, between, count, escaped, html, post, therapyByName, useFreshClinic } from './support/helpers.js'
 
@@ -55,6 +56,29 @@ describe('GET /dashboard', () => {
       expect(section).toContain(`<a href="/agents/${appt.agentId}">${escaped(appt.agentName)}</a>`)
       expect(section).toContain(formatClinicTime(appt.startsAt))
     }
+  })
+
+  it(`lists only the next ${DASHBOARD_APPOINTMENTS} appointments, and says how many there are`, async () => {
+    const agent = agentByName('Ada Overtime')
+    const insert = getDb().prepare(
+      "INSERT INTO appointments (agent_id, therapy_id, starts_at, status, booked_at) VALUES (?, 6, ?, 'scheduled', '')",
+    )
+    for (let day = 10; day < 22; day++) insert.run(agent.id, `2026-12-${day}T12:00`)
+    const body = await html('/dashboard')
+    const total = listUpcomingAppointments(getDb()).length
+    const section = between(body, 'id="upcoming-heading"')
+    expect([...section.matchAll(/<time datetime=/g)]).toHaveLength(DASHBOARD_APPOINTMENTS)
+    expect(stat(body, 'upcoming-appointments')).toBe(total)
+    expect(section).toContain(`Showing the next ${DASHBOARD_APPOINTMENTS} of ${total}.`)
+  })
+
+  it('counts and marks a session in progress', async () => {
+    getDb()
+      .prepare("INSERT INTO appointments (agent_id, therapy_id, starts_at, status, booked_at) VALUES (1, 1, '2026-12-01T08:30', 'scheduled', '')")
+      .run()
+    const body = await html('/dashboard')
+    expect(stat(body, 'upcoming-appointments')).toBe(listUpcomingAppointments(getDb()).length)
+    expect(between(body, 'id="upcoming-heading"')).toContain('In session')
   })
 
   it('goes up by one after reporting an ailment or booking an appointment', async () => {

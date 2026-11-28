@@ -17,8 +17,8 @@ a fixed clock, calling `app.request()` directly. All Phase 1 and 2 tests still p
 - `GET /therapies` returns `200` and `text/html` and lists every seeded therapy
   with its name, description, duration and treated ailments.
 - Every seeded ailment title is treated by at least one seeded therapy.
-- `therapyTreats` matches a phrase anywhere in the title, ignoring case, and
-  does not match unrelated titles.
+- `therapyTreats` matches whole-word phrases in the title or description, ignoring
+  case, and does not match unrelated titles or partial words ("Namespaces").
 
 **Booking**
 
@@ -28,20 +28,25 @@ a fixed clock, calling `app.request()` directly. All Phase 1 and 2 tests still p
 - A valid `POST` returns `303` to the agent page; the appointment then appears
   under upcoming appointments with a confirmation message, and on `/dashboard`.
 - A `POST` with a missing or unknown therapy, a missing or malformed time, a time
-  in the past, a time more than 365 days ahead, or a time the agent is already
-  booked returns `400`, shows an error, marks the failing field `aria-invalid`,
-  keeps the submitted values, and saves nothing.
+  in the past or the current minute, a time more than 365 days ahead, or a session
+  that overlaps one of the agent's scheduled sessions returns `400`, shows an error,
+  marks the failing field `aria-invalid`, keeps the submitted values, and saves nothing.
+- Exactly 365 days ahead is accepted; sessions that only touch are accepted;
+  cancelled appointments don't block a booking.
 - A `POST` to an unknown agent returns `404`.
 
 **Cancelling**
 
 - `POST /appointments/:id/cancel` returns `303` to the agent page, and the
   appointment no longer appears as upcoming there or on the dashboard.
+- Cancelling a session that has started returns `409` and changes nothing.
 - Cancelling an unknown id returns `404`; cancelling twice is harmless.
 
 **Upcoming appointments**
 
-- Only `scheduled` appointments later than now are shown, soonest first.
+- Only `scheduled` appointments that have not ended are shown, soonest first.
+- A session in progress is shown as "In session", with no Cancel button.
+- A session that has ended is not shown.
 
 **Dashboard**
 
@@ -49,7 +54,8 @@ a fixed clock, calling `app.request()` directly. All Phase 1 and 2 tests still p
   upcoming-appointment totals, matching the database.
 - Open ailments are listed most severe first, each linking to its agent;
   resolved ailments are not shown.
-- Upcoming appointments show the agent (linked), therapy and time.
+- Upcoming appointments show the agent (linked), therapy and time; at most 10 are
+  listed, with "Showing the next 10 of N" when there are more.
 - Reporting an ailment or booking an appointment changes the dashboard totals by one.
 
 **Safety**
@@ -73,6 +79,6 @@ a fixed clock, calling `app.request()` directly. All Phase 1 and 2 tests still p
   upcoming appointments.
 - The booth demo in `requirements.md` works in a browser end to end.
 - At `375px` and `1280px` wide (headless Chrome screenshots in light and dark
-  mode), `/therapies`, an agent page and `/dashboard` have no horizontal
+  mode, taken as described under "Responsive design" in `specs/tech-stack.md`), `/therapies`, an agent page and `/dashboard` have no horizontal
   scrolling, forms are easy to use, and text is readable.
 - No out-of-scope work (Phase 6 polish, editing, rescheduling, auth) has been added.

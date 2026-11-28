@@ -25,6 +25,14 @@ function parts(value: string) {
 
 export const isClinicTime = (value: string) => parts(value) !== undefined
 
+/** Clinic time `minutes` after a valid clinic time, e.g. when a therapy session ends. */
+export function addMinutes(value: string, minutes: number): string {
+  const p = parts(value)
+  if (!p) throw new Error(`not a clinic time: ${value}`)
+  const d = new Date(p.date.getTime() + minutes * 60_000)
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
+}
+
 /** Clinic time `days` days after `date`, at the given hour and minute. */
 export function clinicTimeInDays(date: Date, days: number, hour = date.getHours(), minute = date.getMinutes()) {
   const d = new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, hour, minute)

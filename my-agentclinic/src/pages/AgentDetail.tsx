@@ -25,6 +25,8 @@ export type AgentDetailProps = {
   bookingError?: { field: AppointmentField; message: string }
   /** Set right after an appointment was booked or cancelled, to show a confirmation. */
   appointmentNotice?: 'booked' | 'cancelled'
+  /** Why an appointment could not be cancelled. */
+  appointmentError?: string
 }
 
 const NOTICES = {
@@ -34,9 +36,9 @@ const NOTICES = {
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/** "2026-11-27T…" → "27 Nov 2026" (UTC, so the date never shifts with the server's time zone). */
+/** "2026-11-27T…" → "27 Nov 2026", on the clinic clock (the server's local time), like appointments. */
 const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 export const AgentDetail = ({
   agent,
@@ -49,6 +51,7 @@ export const AgentDetail = ({
   booking = EMPTY_BOOKING,
   bookingError,
   appointmentNotice,
+  appointmentError,
 }: AgentDetailProps) => {
   /** Accessibility attributes for a form field: flag it and point at the message when it failed. */
   const invalid = (field: AilmentField) =>
@@ -67,7 +70,7 @@ export const AgentDetail = ({
   )
 
   return (
-    <Layout title={`${error || bookingError ? 'Error: ' : ''}${agent.name} · AgentClinic`} current="agents">
+    <Layout title={`${error || bookingError || appointmentError ? 'Error: ' : ''}${agent.name} · AgentClinic`} current="agents">
       <p class="back">
         <a href="/agents">
           <span aria-hidden="true">{'← '}</span>All agents
@@ -156,6 +159,11 @@ export const AgentDetail = ({
             {NOTICES[appointmentNotice]}
           </p>
         )}
+        {appointmentError && (
+          <p class="form-error" role="alert">
+            {appointmentError}
+          </p>
+        )}
         {appointments.length === 0 ? (
           <p class="empty">No upcoming appointments. Book one below.</p>
         ) : (
@@ -166,15 +174,18 @@ export const AgentDetail = ({
                 <li class="card appointment">
                   <div class="appointment-info">
                     <span class="card-title">{appt.therapyName}</span>
-                    <time class="card-meta" datetime={appt.startsAt}>
-                      {when}
-                    </time>
+                    <span class="card-meta">
+                      {appt.inProgress && <span class="badge in-session">In session</span>}
+                      <time datetime={appt.startsAt}>{when}</time>
+                    </span>
                   </div>
-                  <form class="inline-form" method="post" action={`/appointments/${appt.id}/cancel`}>
-                    <button type="submit" class="button-secondary" aria-label={`Cancel ${appt.therapyName} on ${when}`}>
-                      Cancel
-                    </button>
-                  </form>
+                  {!appt.inProgress && (
+                    <form class="inline-form" method="post" action={`/appointments/${appt.id}/cancel`}>
+                      <button type="submit" class="button-secondary" aria-label={`Cancel ${appt.therapyName} on ${when}`}>
+                        Cancel
+                      </button>
+                    </form>
+                  )}
                 </li>
               )
             })}
